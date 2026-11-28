@@ -76,7 +76,7 @@ Não invente informações etimológicas.
           }
         }),
 
-        signal: AbortSignal.timeout(25000)
+        signal: AbortSignal.timeout(55000)
       }
     );
 
