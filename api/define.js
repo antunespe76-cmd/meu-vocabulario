@@ -122,7 +122,7 @@ Não invente informações etimológicas.
     return res.status(500).json({
       error:
         erro.name === "TimeoutError"
-          ? "O Gemini demorou mais de 25 segundos."
+          ? "O Gemini demorou mais de 55 segundos."
           : erro.message || "Erro ao consultar a IA."
     });
   }
