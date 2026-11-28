@@ -1,5 +1,4 @@
 
-
 export default {
   async fetch(request) {
     if (request.method !== "POST") {
@@ -11,7 +10,10 @@ export default {
 
     try {
       const entrada = await request.json();
-      const nome = String(entrada.word || entrada.palavra || "").trim();
+      const nome = String(
+        entrada.word || entrada.palavra || ""
+      ).trim();
+
       const apiKey = process.env.GEMINI_API_KEY;
 
       if (!nome) {
@@ -22,21 +24,31 @@ export default {
       }
 
       if (!apiKey) {
-        console.error("GEMINI_API_KEY não encontrada.");
         return Response.json(
-          { error: "Chave Gemini não configurada na Vercel." },
+          { error: "Chave Gemini não configurada." },
           { status: 500 }
         );
       }
 
       const prompt = `
 Explique a palavra "${nome}" em português brasileiro.
-Use linguagem simples, didática e exemplos contextualizados.
-Informe também diferenças de sentido e possíveis pegadinhas.
+
+Use linguagem simples, didática e completa.
+Inclua:
+- Classe gramatical.
+- Significado explicado.
+- Sinônimos.
+- Antônimos.
+- Dois exemplos contextualizados.
+- Etimologia, se conhecida.
+- Nuances de significado e pegadinhas de concurso.
+
+Não invente etimologias. Se não houver informação
+confiável, informe isso.
 `;
 
       const resposta = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
         {
           method: "POST",
           headers: {
@@ -44,13 +56,16 @@ Informe também diferenças de sentido e possíveis pegadinhas.
             "x-goog-api-key": apiKey
           },
           body: JSON.stringify({
-            model: "gemini-3.8-flash",
-            input: prompt,
-            store: false,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
+            contents: [
+              {
+                parts: [
+                  { text: prompt }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseJsonSchema: {
                 type: "object",
                 properties: {
                   grammar: { type: "string" },
@@ -70,65 +85,59 @@ Informe também diferenças de sentido e possíveis pegadinhas.
                   "etymology",
                   "nuances"
                 ]
-              }
+              },
+              maxOutputTokens: 1200
             })
           }),
-          signal: AbortSignal.timeout(50000)
+          signal: AbortSignal.timeout(25000)
         }
       );
 
       const dados = await resposta.json();
 
       if (!resposta.ok) {
-        console.error("Erro retornado pelo Gemini:", dados);
+        console.error("Erro Gemini:", dados);
 
         return Response.json(
           {
-            error: dados.error?.message ||
-              "O Gemini recusou a solicitação. Verifique a cota da API."
+            error:
+              dados.error?.message ||
+              "Erro na comunicação com o Gemini."
           },
           { status: 502 }
         );
       }
 
-      const texto = (dados.steps || [])
-        .filter(step => step.type === "model_output")
-        .flatMap(step => step.content || [])
-        .filter(item => item.type === "text")
-        .map(item => item.text || "")
-        .join("")
-        .trim();
+      const texto =
+        dados.candidates?.[0]?.content?.parts
+          ?.map(parte => parte.text || "")
+          .join("")
+          .trim();
 
       if (!texto) {
-        console.error("Resposta sem texto:", dados);
-
         return Response.json(
           { error: "O Gemini não retornou uma explicação." },
           { status: 502 }
         );
       }
 
-      const limpo = texto
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/, "")
-        .trim();
-
-      const resultado = JSON.parse(limpo);
+      const resultado = JSON.parse(texto);
 
       return Response.json(resultado);
 
     } catch (erro) {
-      console.error("Erro na função define:", erro);
+      console.error("Erro na função:", erro);
 
       return Response.json(
         {
-          error: erro.name === "TimeoutError"
-            ? "O Gemini demorou demais. Tente novamente."
-            : "Falha na IA: " + erro.message
+          error:
+            erro.name === "TimeoutError"
+              ? "O Gemini demorou mais de 25 segundos. Tente novamente."
+              : erro.message || "Erro ao consultar a IA."
         },
         { status: 500 }
       );
     }
   }
 };
+
