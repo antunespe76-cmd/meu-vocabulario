@@ -1,0 +1,692 @@
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Seu glossário pessoal inteligente. Aprenda, salve e revise palavras.">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Meu Vocabulário</title>
+
+<style>
+:root{--navy:#172b46;--blue:#245c9a;--bg:#f3f6fa;--ink:#1b2635;--muted:#657386;--line:#dce3eb;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--navy);color:white;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;border-radius:0 0 24px 24px}
+h1{font-size:24px;margin:0 0 6px}
+header p{margin:0;color:#d5e2f2;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px 14px 100px}
+.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:16px;margin:0 0 14px;box-shadow:0 4px 14px #1b263508}
+label{font-weight:650;font-size:14px;display:block;margin:0 0 7px}
+input,textarea,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px;font:inherit;background:white;color:var(--ink);margin-bottom:12px}
+textarea{min-height:78px;resize:vertical}
+button{border:0;border-radius:11px;padding:12px 15px;background:var(--blue);color:white;font-weight:700;font-size:15px;cursor:pointer}
+button.secondary{background:#eaf0f7;color:var(--navy)}
+button.danger{background:#fff0f0;color:#a32828}
+button:disabled{opacity:.55}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1}
+.tabs button.active{background:var(--navy)}
+.small{font-size:13px;color:var(--muted)}
+.word{font-size:22px;font-weight:800;color:var(--navy);margin:0 0 5px}
+.entry h3{margin:15px 0 5px;font-size:15px;color:var(--navy)}
+.entry p{margin:4px 0;line-height:1.5;white-space:pre-wrap}
+.pill{display:inline-block;padding:4px 8px;background:#edf3fa;border-radius:20px;font-size:12px;color:#34516f;margin-right:5px}
+.listitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.listitem:last-child{border:0}
+.listitem strong{color:var(--navy)}
+.hidden{display:none!important}
+.notice{padding:10px;border-radius:10px;background:#fff7df;color:#765515;font-size:13px;margin-bottom:12px}
+footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;backdrop-filter:blur(10px)}
+footer button{flex:1;max-width:240px}
+#syncStatus{font-size:12px;margin-top:8px;color:#657386}
+</style>
+</head>
+
+<body>
+<header>
+<h1>📚 Meu Vocabulário</h1>
+<p>Aprenda palavras, construa seu glossário e revise no seu ritmo.</p>
+</header>
+
+<main>
+<section id="home">
+<div class="panel">
+<div class="word">Nova palavra</div>
+<p class="small">Digite uma palavra e a IA prepara uma explicação didática. Depois você pode editar tudo antes de salvar.</p>
+
+<label for="wordInput">Palavra</label>
+<input id="wordInput" placeholder="Ex.: prescinde" autocomplete="off">
+
+<div class="actions">
+<button id="analyze">✨ Analisar com IA</button>
+<button class="secondary" id="manual">✍️ Criar manualmente</button>
+</div>
+
+<p id="status" class="small" aria-live="polite"></p>
+</div>
+
+<div class="panel">
+<div class="actions" style="justify-content:space-between;align-items:center">
+<strong>Meu glossário</strong>
+<span class="pill" id="count">0 palavras</span>
+</div>
+
+<p id="syncStatus">Conectando ao banco de dados...</p>
+
+<input id="search" placeholder="Pesquisar no glossário..." style="margin-top:12px">
+
+<div class="tabs">
+<button class="active" data-sort="az">A–Z</button>
+<button class="secondary" data-sort="recent">Recentes</button>
+</div>
+
+<div id="wordList"></div>
+</div>
+</section>
+
+<section id="editor" class="hidden">
+<div class="panel">
+<div class="actions" style="justify-content:space-between">
+<strong id="editorTitle">Editar palavra</strong>
+<button class="secondary" id="back">Voltar</button>
+</div>
+
+<input id="eWord" placeholder="Palavra">
+<input id="eClass" placeholder="Classe gramatical (ex.: verbo)">
+
+<label>Significado</label>
+<textarea id="eMeaning"></textarea>
+
+<label>Sinônimos</label>
+<textarea id="eSyn"></textarea>
+
+<label>Antônimos</label>
+<textarea id="eAnt"></textarea>
+
+<label>Etimologia</label>
+<textarea id="eEtym"></textarea>
+
+<label>Exemplos de uso</label>
+<textarea id="eExamples"></textarea>
+
+<label>Nuances e diferenças</label>
+<textarea id="eNuance"></textarea>
+
+<div class="actions">
+<button id="save">Salvar no glossário</button>
+<button class="secondary" id="again">Gerar/atualizar com IA</button>
+</div>
+</div>
+</section>
+
+<section id="detail" class="hidden">
+<div class="panel">
+<div class="actions" style="justify-content:space-between">
+<strong>Palavra salva</strong>
+<button class="secondary" id="detailBack">Voltar</button>
+</div>
+
+<div id="detailContent" class="entry"></div>
+
+<div class="actions">
+<button id="editEntry">Editar</button>
+<button class="secondary" id="quizOne">Testar esta palavra</button>
+<button class="danger" id="deleteEntry">Excluir</button>
+</div>
+</div>
+</section>
+
+<section id="quiz" class="hidden">
+<div class="panel">
+<strong>🧠 Revisão rápida</strong>
+<p id="quizQuestion"></p>
+<div id="quizOptions"></div>
+<p id="quizFeedback" class="small"></p>
+<button class="secondary" id="quizBack">Voltar</button>
+</div>
+</section>
+</main>
+
+<footer>
+<button id="navHome">🏠 Início</button>
+<button class="secondary" id="navQuiz">🧠 Revisar</button>
+<button class="secondary" id="export">⬇ Exportar</button>
+</footer>
+
+<!-- Biblioteca do Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* CONFIGURAÇÃO SUPABASE */
+const SUPABASE_URL = 'https://kahbceqhykxpwfuxonpc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_9pNWLI8C5IIZGXzzKqHXZg_Qfp_sQvj';
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let words = [];
+let currentId = null;
+let sort = 'az';
+let currentQuiz = null;
+let carregando = false;
+
+const saveAll = () => {
+  localStorage.setItem('vocab_words', JSON.stringify(words));
+};
+
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
+}[c]));
+
+function setSyncStatus(message, color) {
+  $('syncStatus').textContent = message;
+  $('syncStatus').style.color = color || '#657386';
+}
+
+function show(which) {
+  ['home','editor','detail','quiz'].forEach(x => {
+    $(x).classList.toggle('hidden', x !== which);
+  });
+  window.scrollTo(0,0);
+}
+
+/* CONVERTE DADOS DO SUPABASE PARA O FORMATO DO APLICATIVO */
+function fromDatabase(row) {
+  return {
+    id: String(row.id),
+    word: row.palavra || '',
+    grammar: row.classe_gramatical || '',
+    meaning: row.significado || '',
+    synonyms: row.sinonimos || '',
+    antonyms: row.antonimos || '',
+    examples: row.exemplo || '',
+    etymology: row.etimologia || '',
+    nuances: row.nuances || '',
+    updated: row.created_at ? Date.parse(row.created_at) : Date.now()
+  };
+}
+
+/* CONVERTE DADOS DO APLICATIVO PARA O SUPABASE */
+function toDatabase(w) {
+  return {
+    palavra: w.word,
+    significado: w.meaning || null,
+    classe_gramatical: w.grammar || null,
+    sinonimos: w.synonyms || null,
+    antonimos: w.antonyms || null,
+    exemplo: w.examples || null,
+    etimologia: w.etymology || null,
+    nuances: w.nuances || null,
+    user_id: null,
+    created_at: new Date().toISOString()
+  };
+}
+
+/* CARREGA AS PALAVRAS DO BANCO */
+async function fetchRemoteWords() {
+  const { data, error } = await db
+    .from('palavras')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map(fromDatabase);
+}
+
+/* IMPORTA PALAVRAS ANTIGAS DO NAVEGADOR */
+async function migrateLocalWords(remoteWords) {
+  const migrated = localStorage.getItem('vocab_migrated_supabase');
+
+  if (migrated === 'yes') return remoteWords;
+
+  let localWords = [];
+
+  try {
+    localWords = JSON.parse(localStorage.getItem('vocab_words') || '[]');
+  } catch (e) {
+    localWords = [];
+  }
+
+  if (!Array.isArray(localWords) || !localWords.length) {
+    localStorage.setItem('vocab_migrated_supabase', 'yes');
+    return remoteWords;
+  }
+
+  const existing = new Set(
+    remoteWords.map(w => w.word.trim().toLocaleLowerCase('pt-BR'))
+  );
+
+  const toImport = localWords.filter(w => {
+    const name = (w.word || '').trim().toLocaleLowerCase('pt-BR');
+    return name && !existing.has(name);
+  });
+
+  if (toImport.length) {
+    const payload = toImport.map(toDatabase);
+
+    const { error } = await db
+      .from('palavras')
+      .insert(payload);
+
+    if (error) throw error;
+  }
+
+  localStorage.setItem('vocab_migrated_supabase', 'yes');
+
+  return await fetchRemoteWords();
+}
+
+/* SINCRONIZA COM O BANCO */
+async function syncWords(showMessage = true) {
+  if (carregando) return;
+
+  carregando = true;
+
+  try {
+    let remoteWords = await fetchRemoteWords();
+
+    if (localStorage.getItem('vocab_migrated_supabase') !== 'yes') {
+      remoteWords = await migrateLocalWords(remoteWords);
+    }
+
+    words = remoteWords;
+    saveAll();
+    renderList();
+
+    setSyncStatus(
+      '☁️ Sincronizado com sucesso',
+      '#18794e'
+    );
+
+  } catch (error) {
+    console.error('Erro na sincronização:', error);
+
+    setSyncStatus(
+      '⚠️ Erro ao sincronizar: ' + error.message,
+      '#b42318'
+    );
+
+    if (showMessage) {
+      console.error(error);
+    }
+  } finally {
+    carregando = false;
+  }
+}
+
+/* LISTA DE PALAVRAS */
+function renderList() {
+  const q = $('search').value.toLocaleLowerCase('pt-BR');
+
+  let arr = words.filter(w =>
+    (w.word || '').toLocaleLowerCase('pt-BR').includes(q)
+  );
+
+  arr.sort((a,b) =>
+    sort === 'az'
+      ? a.word.localeCompare(b.word,'pt-BR')
+      : b.updated - a.updated
+  );
+
+  $('count').textContent = words.length + ' palavra(s)';
+
+  $('wordList').innerHTML = arr.length
+    ? arr.map(w => `
+      <div class="listitem">
+        <div>
+          <strong>${esc(w.word)}</strong>
+          <div class="small">
+            ${esc((w.meaning || '').slice(0,85))}
+            ${(w.meaning || '').length > 85 ? '…' : ''}
+          </div>
+        </div>
+        <button class="secondary" data-open="${esc(w.id)}">Abrir</button>
+      </div>
+    `).join('')
+    : '<p class="small">Ainda não há palavras salvas. Comece adicionando a primeira!</p>';
+
+  document.querySelectorAll('[data-open]').forEach(b => {
+    b.onclick = () => openDetail(b.dataset.open);
+  });
+}
+
+/* EDITOR */
+function newEditor(data = {}) {
+  currentId = data.id || null;
+
+  $('editorTitle').textContent = currentId
+    ? 'Editar palavra'
+    : 'Nova palavra';
+
+  $('eWord').value = data.word || $('wordInput').value.trim();
+  $('eClass').value = data.grammar || '';
+  $('eMeaning').value = data.meaning || '';
+  $('eSyn').value = data.synonyms || '';
+  $('eAnt').value = data.antonyms || '';
+  $('eEtym').value = data.etymology || '';
+  $('eExamples').value = data.examples || '';
+  $('eNuance').value = data.nuances || '';
+
+  show('editor');
+}
+
+function editorData() {
+  return {
+    id: currentId,
+    word: $('eWord').value.trim(),
+    grammar: $('eClass').value,
+    meaning: $('eMeaning').value,
+    synonyms: $('eSyn').value,
+    antonyms: $('eAnt').value,
+    etymology: $('eEtym').value,
+    examples: $('eExamples').value,
+    nuances: $('eNuance').value,
+    updated: Date.now()
+  };
+}
+
+/* ANÁLISE COM IA */
+async function analyze(word) {
+  if (!word) {
+    $('status').textContent = 'Digite uma palavra primeiro.';
+    return null;
+  }
+
+  $('status').textContent = 'A IA está preparando a explicação…';
+  $('analyze').disabled = true;
+
+  try {
+    const r = await fetch('/api/define', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({word})
+    });
+
+    if (!r.ok) {
+      throw new Error((await r.json()).error || 'Falha ao consultar a IA');
+    }
+
+    const d = await r.json();
+
+    $('status').textContent = 'Explicação pronta. Revise e salve no glossário.';
+
+    return {
+      word,
+      grammar: d.grammar,
+      meaning: d.meaning,
+      synonyms: d.synonyms,
+      antonyms: d.antonyms,
+      etymology: d.etymology,
+      examples: d.examples,
+      nuances: d.nuances
+    };
+
+  } catch(e) {
+    $('status').textContent =
+      'Não foi possível acessar a IA: ' + e.message +
+      '. Você ainda pode preencher manualmente.';
+    return null;
+
+  } finally {
+    $('analyze').disabled = false;
+  }
+}
+
+$('analyze').onclick = async () => {
+  const d = await analyze($('wordInput').value.trim());
+  if (d) newEditor(d);
+};
+
+$('manual').onclick = () => newEditor();
+
+$('back').onclick = () => {
+  show('home');
+  renderList();
+};
+
+$('detailBack').onclick = () => show('home');
+$('navHome').onclick = () => show('home');
+$('search').oninput = renderList;
+
+/* ORDENAÇÃO */
+document.querySelectorAll('[data-sort]').forEach(b => {
+  b.onclick = () => {
+    sort = b.dataset.sort;
+
+    document.querySelectorAll('[data-sort]').forEach(x => {
+      x.classList.toggle('active', x === b);
+      x.classList.toggle('secondary', x !== b);
+    });
+
+    renderList();
+  };
+});
+
+/* SALVAR NO SUPABASE */
+$('save').onclick = async () => {
+  const d = editorData();
+
+  if (!d.word) {
+    alert('Informe a palavra.');
+    return;
+  }
+
+  $('save').disabled = true;
+  $('save').textContent = 'Salvando...';
+
+  try {
+    const payload = toDatabase(d);
+
+    let result;
+
+    if (currentId) {
+      result = await db
+        .from('palavras')
+        .update(payload)
+        .eq('id', currentId)
+        .select()
+        .single();
+    } else {
+      result = await db
+        .from('palavras')
+        .insert(payload)
+        .select()
+        .single();
+    }
+
+    if (result.error) throw result.error;
+
+    await syncWords(false);
+
+    $('wordInput').value = '';
+    $('status').textContent = 'Palavra salva e sincronizada com sucesso!';
+
+    show('home');
+
+  } catch(error) {
+    console.error(error);
+    alert('Não foi possível salvar no Supabase: ' + error.message);
+
+  } finally {
+    $('save').disabled = false;
+    $('save').textContent = 'Salvar no glossário';
+  }
+};
+
+/* ATUALIZAR COM IA */
+$('again').onclick = async () => {
+  const d = await analyze($('eWord').value.trim());
+
+  if (d) {
+    const id = currentId;
+    newEditor({...d, id});
+  }
+};
+
+/* DETALHES */
+function openDetail(id) {
+  currentId = String(id);
+
+  const w = words.find(x => String(x.id) === String(id));
+  if (!w) return;
+
+  const fields = [
+    ['Significado',w.meaning],
+    ['Sinônimos',w.synonyms],
+    ['Antônimos',w.antonyms],
+    ['Etimologia',w.etymology],
+    ['Exemplos',w.examples],
+    ['Nuances e diferenças',w.nuances]
+  ];
+
+  $('detailContent').innerHTML =
+    `<h2 class="word">${esc(w.word)}</h2>
+    <span class="pill">${esc(w.grammar || 'Classe não informada')}</span>` +
+    fields.map(([h,v]) =>
+      `<h3>${h}</h3><p>${esc(v || 'Não informado')}</p>`
+    ).join('');
+
+  show('detail');
+}
+
+$('editEntry').onclick = () => {
+  const w = words.find(w => String(w.id) === String(currentId));
+  if (w) newEditor(w);
+};
+
+/* EXCLUIR DO SUPABASE */
+$('deleteEntry').onclick = async () => {
+  if (!confirm('Excluir esta palavra do glossário?')) return;
+
+  try {
+    const { error } = await db
+      .from('palavras')
+      .delete()
+      .eq('id', currentId);
+
+    if (error) throw error;
+
+    await syncWords(false);
+    show('home');
+
+  } catch(error) {
+    alert('Não foi possível excluir: ' + error.message);
+  }
+};
+
+/* QUIZ */
+$('quizOne').onclick = () => startQuiz(currentId);
+$('navQuiz').onclick = () => startQuiz();
+$('quizBack').onclick = () => show('home');
+
+function startQuiz(id) {
+  let pool = words.filter(w => w.meaning);
+
+  if (id) {
+    pool = pool.filter(w => String(w.id) === String(id));
+  }
+
+  if (!pool.length) {
+    alert('Salve pelo menos uma palavra com significado para revisar.');
+    return;
+  }
+
+  const w = pool[Math.floor(Math.random() * pool.length)];
+  currentQuiz = w;
+
+  const distract = words
+    .filter(x => String(x.id) !== String(w.id) && x.meaning)
+    .sort(() => Math.random() - .5)
+    .slice(0,3);
+
+  const opts = [
+    {id:w.id,text:w.meaning},
+    ...distract.map(x => ({id:x.id,text:x.meaning}))
+  ].sort(() => Math.random() - .5);
+
+  $('quizQuestion').textContent = `O que significa “${w.word}”?`;
+
+  $('quizOptions').innerHTML = opts.map(o => `
+    <button class="secondary"
+      style="display:block;width:100%;text-align:left;margin:7px 0"
+      data-answer="${esc(o.id)}">${esc(o.text)}</button>
+  `).join('');
+
+  $('quizFeedback').textContent = '';
+
+  document.querySelectorAll('[data-answer]').forEach(b => {
+    b.onclick = () => {
+      $('quizFeedback').textContent =
+        String(b.dataset.answer) === String(w.id)
+          ? '✅ Correto!'
+          : '❌ Não foi dessa vez. Resposta: ' + w.meaning;
+
+      document.querySelectorAll('[data-answer]').forEach(x => {
+        x.disabled = true;
+      });
+    };
+  });
+
+  show('quiz');
+}
+
+/* EXPORTAR */
+$('export').onclick = () => {
+  const blob = new Blob(
+    [JSON.stringify(words,null,2)],
+    {type:'application/json'}
+  );
+
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'meu-glossario.json';
+  a.click();
+
+  URL.revokeObjectURL(a.href);
+};
+
+/* INICIALIZAÇÃO */
+async function iniciarAplicativo() {
+  await syncWords();
+
+  // Atualiza automaticamente para buscar alterações de outros aparelhos.
+  setInterval(() => {
+    if (!document.hidden && !['editor','quiz'].some(id =>
+      !$(id).classList.contains('hidden')
+    )) {
+      syncWords(false);
+    }
+  }, 10000);
+
+  // Atualiza quando o usuário volta para a aba.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncWords(false);
+  });
+
+  // Atualiza quando a janela recebe foco.
+  window.addEventListener('focus', () => syncWords(false));
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+}
+
+iniciarAplicativo();
+</script>
+</body>
+</html>
