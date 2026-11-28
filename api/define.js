@@ -31,7 +31,9 @@ export default {
 Explique a palavra "${nome}" em português brasileiro,
 de forma didática e completa.
 
-Retorne somente JSON válido com estas propriedades:
+Retorne somente um JSON válido, sem comentários ou
+blocos de código, com estas propriedades:
+
 {
   "grammar": "classe gramatical",
   "meaning": "significado explicado",
@@ -43,7 +45,7 @@ Retorne somente JSON válido com estas propriedades:
 }`;
 
       const resposta = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
         {
           method: "POST",
           headers: {
@@ -51,12 +53,11 @@ Retorne somente JSON válido com estas propriedades:
             "x-goog-api-key": apiKey
           },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.4
-            }
-          })
+            model: "gemini-3.8-flash",
+            input: prompt,
+            store: false
+          }),
+          signal: AbortSignal.timeout(55000)
         }
       );
 
@@ -69,19 +70,31 @@ Retorne somente JSON válido com estas propriedades:
         );
       }
 
-      const texto = dados.candidates?.[0]?.content?.parts
-        ?.map(p => p.text || "")
+      const texto = (dados.steps || [])
+        .filter(step => step.type === "model_output")
+        .flatMap(step => step.content || [])
+        .filter(item => item.type === "text")
+        .map(item => item.text)
         .join("");
 
       if (!texto) {
         throw new Error("A IA não retornou uma explicação.");
       }
 
-      return Response.json(JSON.parse(texto));
+      const limpo = texto
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/, "")
+        .trim();
+
+      return Response.json(JSON.parse(limpo));
 
     } catch (erro) {
       return Response.json(
-        { error: erro.message || "Erro ao consultar a IA." },
+        { error: erro.name === "TimeoutError"
+          ? "A IA demorou demais para responder. Tente novamente."
+          : erro.message || "Erro ao consultar a IA."
+        },
         { status: 500 }
       );
     }
