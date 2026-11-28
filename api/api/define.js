@@ -1,26 +1,38 @@
 
-module.exports = async (req, res) => {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Método não permitido." });
-  }
 
-  try {
-    const word = req.body?.word || req.body?.palavra;
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!word) {
-      return res.status(400).json({ error: "Informe uma palavra." });
+export default {
+  async fetch(request) {
+    if (request.method !== "POST") {
+      return Response.json(
+        { error: "Método não permitido." },
+        { status: 405 }
+      );
     }
 
-    if (!apiKey) {
-      return res.status(500).json({ error: "Chave Gemini não configurada." });
-    }
+    try {
+      const { word, palavra } = await request.json();
+      const nome = word || palavra;
+      const apiKey = process.env.GEMINI_API_KEY;
 
-    const prompt = `
-Explique a palavra "${word}" em português brasileiro,
-de maneira didática, clara e completa.
+      if (!nome) {
+        return Response.json(
+          { error: "Informe uma palavra." },
+          { status: 400 }
+        );
+      }
 
-Retorne somente um JSON válido com estas propriedades:
+      if (!apiKey) {
+        return Response.json(
+          { error: "Chave Gemini não configurada." },
+          { status: 500 }
+        );
+      }
+
+      const prompt = `
+Explique a palavra "${nome}" em português brasileiro,
+de forma didática e completa.
+
+Retorne somente JSON válido com estas propriedades:
 {
   "grammar": "classe gramatical",
   "meaning": "significado explicado",
@@ -28,51 +40,51 @@ Retorne somente um JSON válido com estas propriedades:
   "antonyms": "antônimos",
   "examples": "dois exemplos contextualizados",
   "etymology": "etimologia",
-  "nuances": "diferenças de sentido e pegadinhas de uso"
-}
-`;
+  "nuances": "diferenças de sentido e pegadinhas"
+}`;
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          contents: [
-            { parts: [{ text: prompt }] }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.4
-          }
-        })
+      const resposta = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.4
+            }
+          })
+        }
+      );
+
+      const dados = await resposta.json();
+
+      if (!resposta.ok) {
+        return Response.json(
+          { error: dados.error?.message || "Erro no Gemini." },
+          { status: resposta.status }
+        );
       }
-    );
 
-    const result = await response.json();
+      const texto = dados.candidates?.[0]?.content?.parts
+        ?.map(p => p.text || "")
+        .join("");
 
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: result.error?.message || "Erro ao consultar o Gemini."
-      });
+      if (!texto) {
+        throw new Error("A IA não retornou uma explicação.");
+      }
+
+      return Response.json(JSON.parse(texto));
+
+    } catch (erro) {
+      return Response.json(
+        { error: erro.message || "Erro ao consultar a IA." },
+        { status: 500 }
+      );
     }
-
-    const answer = result.candidates?.[0]?.content?.parts
-      ?.map(part => part.text || "")
-      .join("");
-
-    if (!answer) {
-      throw new Error("Resposta vazia da IA.");
-    }
-
-    return res.status(200).json(JSON.parse(answer));
-
-  } catch (error) {
-    return res.status(500).json({
-      error: error.message || "Erro ao gerar explicação."
-    });
   }
 };
